@@ -3,7 +3,7 @@
 // versie zodra er internet is; de cache is puur een offline-vangnet.
 // Cloud-functies (Supabase, leaderboard, marktplaats) blijven het netwerk nodig hebben.
 
-const CACHE_NAAM = 'kana-master-v18'; // ← Bump dit nummer bij elke release!
+const CACHE_NAAM = 'kana-master-v19'; // ← Bump dit nummer bij elke release!
 const APP_SHELL = [
     './',
     './index.html',
@@ -65,7 +65,9 @@ self.addEventListener('fetch', (event) => {
     // NETWORK-FIRST: probeer altijd eerst het netwerk (verse versie),
     // schrijf het resultaat naar de cache, en val alleen offline terug op de cache.
     event.respondWith(
-        fetch(event.request)
+        // cache: 'no-cache' = altijd bij de server navragen of het bestand gewijzigd is
+        // (ETag-check). Zo blijft een oude data.js niet hangen in de HTTP-cache van de browser.
+        fetch(event.request, { cache: 'no-cache' })
             .then((response) => {
                 if (response && response.ok) {
                     const kopie = response.clone();
