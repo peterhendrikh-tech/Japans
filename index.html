@@ -439,6 +439,7 @@
             <div class="tegels">
                 <button class="tegel" onclick="startMemoryGame()"><span class="tegel-ico" aria-hidden="true">🃏</span><span class="tegel-naam">Kana Memory</span><span class="tegel-sub">paren zoeken</span></button>
                 <button class="tegel" onclick="startKanaDropInit()"><span class="tegel-ico" aria-hidden="true">🌧️</span><span class="tegel-naam">Kana Drop</span><span class="tegel-sub">snel typen</span></button>
+                <button class="tegel" onclick="startDartsInit()"><span class="tegel-ico" aria-hidden="true">🎯</span><span class="tegel-naam">Kana Darts</span><span class="tegel-sub">mik op de juiste kana</span></button>
                 <button class="tegel" onclick="startGalgjeInit()"><span class="tegel-ico" aria-hidden="true">🔤</span><span class="tegel-naam">Kana Galgje</span><span class="tegel-sub">woorden raden</span></button>
                 <button class="tegel" onclick="startWoordzoekerInit()"><span class="tegel-ico" aria-hidden="true">🔎</span><span class="tegel-naam">Woordzoeker</span><span class="tegel-sub">Japanse woorden</span></button>
                 <button class="tegel" onclick="startKanadleInit()"><span class="tegel-ico" aria-hidden="true">🈁</span><span class="tegel-naam">Kanadle</span><span class="tegel-sub">Wordle met kana</span></button>
@@ -654,6 +655,10 @@
 
     <div id="screen-studio" class="screen">
         <div id="studio-root"></div>
+    </div>
+
+    <div id="screen-darts" class="screen">
+        <div id="darts-root"></div>
     </div>
 
     <div id="screen-frogger" class="screen">
@@ -2035,7 +2040,7 @@
        Elk spel staat in een eigen bestand in js/. Bij de start van de app bestaat alleen een
        'stub' per startfunctie; de eerste klik laadt het bestand (en wat het nodig heeft) en
        roept daarna de echte startfunctie aan, die de stub dan heeft vervangen. */
-    window.APP_VERSIE = '2026-12-08c'; // ophogen bij elke release (samen met CACHE_NAAM in sw.js)
+    window.APP_VERSIE = '2026-12-08d'; // ophogen bij elke release (samen met CACHE_NAAM in sw.js)
     const ENGINE_BESTANDEN = {
         "startPatchesInit": [
                 "patches-engine"
@@ -2111,6 +2116,9 @@
         ],
         "startGrammaticaInit": [
                 "grammatica-engine"
+        ],
+        "startDartsInit": [
+                "darts-engine"
         ]
     };
     const geladenScripts = {};

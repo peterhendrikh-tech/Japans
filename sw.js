@@ -3,7 +3,7 @@
 // versie zodra er internet is; de cache is puur een offline-vangnet.
 // Cloud-functies (Supabase, leaderboard, marktplaats) blijven het netwerk nodig hebben.
 
-const CACHE_NAAM = 'kana-master-v19'; // ← Bump dit nummer bij elke release!
+const CACHE_NAAM = 'kana-master-v20'; // ← Bump dit nummer bij elke release!
 const APP_SHELL = [
     './',
     './index.html',
@@ -18,6 +18,7 @@ const APP_SHELL = [
     './js/chess-core.js',
     './js/chess-engine.js',
     './js/chess-openings.js',
+    './js/darts-engine.js',
     './js/flood-engine.js',
     './js/flow-engine.js',
     './js/frogger-engine.js',
