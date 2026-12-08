@@ -42,9 +42,11 @@
             border-top: 6px solid var(--shu);
         }
         .container::after {
-            content: "学"; position: absolute; top: -16px; right: 18px; width: 34px; height: 34px; border-radius: 6px;
+            /* Stempel linksboven BINNEN de kaart: de kaart scrollt (overflow-y:auto), dus alles wat
+               erbuiten hangt wordt afgesneden. Rechts staan de knoppen, links is ruimte vrij. */
+            content: "学"; position: absolute; top: 30px; left: 22px; width: 34px; height: 34px; border-radius: 6px;
             background: var(--shu); color: #fff8ee; font-family: var(--font-display); font-size: 19px; line-height: 34px;
-            box-shadow: 0 3px 8px rgba(0,0,0,0.25); transform: rotate(4deg);
+            box-shadow: 0 3px 8px rgba(0,0,0,0.25); transform: rotate(-4deg); pointer-events: none;
         }
         h1, h2, h3 { margin-top: 0; color: var(--dark); font-family: var(--font-display); letter-spacing: .01em; }
         h1 { font-weight: 800; } h3#quiz-progress-title { font-weight: 700; color: var(--muted); font-size: 16px; text-transform: uppercase; letter-spacing: .06em; }
@@ -83,7 +85,7 @@
         .play-audio-btn { background: var(--background); border: 1px solid var(--border); border-radius: 20px; cursor: pointer; padding: 6px 15px; font-size: 14px; color: var(--text); margin: 0 auto 10px auto; display: block; font-family: var(--font-body); }
         .meaning-hint { font-size: 15px; color: var(--muted); margin-bottom: 10px; min-height: 20px; font-weight: 600; }
         .input-container { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 15px; }
-        input[type="text"] {
+        input[type="text"], input[type="password"] {
             font-size: 20px; padding: 10px; width: 100%; max-width: 180px; text-align: center; border: 2px solid var(--border);
             border-radius: 8px; background: var(--input-bg); color: var(--text); font-family: var(--font-body);
         }
@@ -251,12 +253,12 @@
         .control-btn:hover { border-color: var(--primary); }
 
         /* Toetsenbord-navigatie: duidelijk zichtbare focus op alles wat klikbaar/invulbaar is */
-        :is(.btn, .choice-btn, .quiz-btn, .tab-btn, .control-btn, .eco-btn, .play-audio-btn, input[type="text"]):focus-visible,
+        :is(.btn, .choice-btn, .quiz-btn, .tab-btn, .control-btn, .eco-btn, .play-audio-btn, input[type="text"], input[type="password"]):focus-visible,
         :is(.radio-label, .checkbox-label):focus-within {
             outline: 3px solid color-mix(in srgb, var(--kincha) 75%, transparent);
             outline-offset: 2px;
         }
-        input[type="text"]:focus { border-color: var(--primary); }
+        input[type="text"]:focus, input[type="password"]:focus { border-color: var(--primary); }
 
         /* Feedback ("Goed zo!" / "Helaas!") krijgt een kleine pop zodat je oog ernaartoe getrokken wordt */
         @keyframes feedback-pop { 0% { transform: scale(.85); opacity: 0; } 60% { transform: scale(1.06); } 100% { transform: scale(1); opacity: 1; } }
@@ -312,16 +314,38 @@
     <div id="screen-login" class="screen active">
         <h1>🇯🇵 Kana Master</h1>
         <p id="login-uitleg">Voer je gebruikersnaam en wachtwoord in.</p>
-        <div class="input-container" style="flex-direction:column;align-items:center;gap:10px;">
-            <input type="text" id="username-input" placeholder="Gebruikersnaam..." autocomplete="off" style="max-width:260px;width:100%;">
+        <form class="input-container" style="flex-direction:column;align-items:center;gap:10px;" onsubmit="event.preventDefault(); login();">
+            <input type="text" id="username-input" placeholder="Gebruikersnaam..." autocomplete="username" autocapitalize="none" spellcheck="false" style="max-width:260px;width:100%;">
             <input type="password" id="password-input" placeholder="Wachtwoord..." autocomplete="current-password" style="max-width:260px;width:100%;">
-            <button class="quiz-btn" onclick="login()" id="login-btn" style="width:260px;padding:12px;">Start</button>
-        </div>
+            <input type="password" id="password-herhaal-input" placeholder="Herhaal wachtwoord..." autocomplete="new-password" style="max-width:260px;width:100%;display:none;">
+            <button type="submit" class="quiz-btn" id="login-btn" style="width:260px;padding:12px;">Inloggen</button>
+            <button type="button" class="control-btn" id="login-annuleer" onclick="zetLoginModus('inloggen')" style="display:none;">← Andere gebruikersnaam</button>
+        </form>
         <div id="login-feedback" style="font-weight:bold;margin-top:8px;"></div>
+        <p style="font-size:12px;color:var(--muted);margin-top:14px;">Nieuw? Vul een gebruikersnaam en wachtwoord in; je krijgt dan de optie om een account aan te maken.</p>
+    </div>
+
+    <div id="screen-account" class="screen">
+        <h2>👤 Account</h2>
+        <p style="margin-top:-6px;">Ingelogd als <b id="account-naam"></b></p>
+        <form class="settings-section" style="text-align:left;" onsubmit="event.preventDefault(); wijzigWachtwoord();">
+            <h4>🔑 Wachtwoord wijzigen</h4>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+                <input type="password" id="ww-oud" style="max-width:none;font-size:16px;" placeholder="Huidig wachtwoord..." autocomplete="current-password">
+                <input type="password" id="ww-nieuw" style="max-width:none;font-size:16px;" placeholder="Nieuw wachtwoord (min. 6 tekens)..." autocomplete="new-password">
+                <input type="password" id="ww-herhaal" style="max-width:none;font-size:16px;" placeholder="Herhaal nieuw wachtwoord..." autocomplete="new-password">
+                <button type="submit" class="quiz-btn" id="ww-btn">Wachtwoord opslaan</button>
+            </div>
+            <div id="ww-feedback" style="font-weight:bold;margin-top:8px;"></div>
+            <p style="font-size:12px;color:var(--muted);margin:8px 0 0;">Na het wijzigen worden je andere apparaten uitgelogd.</p>
+        </form>
+        <button class="btn" style="background:var(--shu);" onclick="logout()">🚪 Uitloggen</button>
+        <button class="btn btn-secondary" onclick="switchScreen('screen-menu')">Terug</button>
     </div>
 
     
     <div id="screen-menu" class="screen">
+        <div style="display:flex;justify-content:flex-end;margin:-4px 0 6px;"><button class="control-btn" onclick="openAccount()" title="Account en uitloggen">👤 Account</button></div>
         <h1>🇯🇵 Welkom, <span id="display-username"></span>!</h1>
         <div id="equipped-title-display" style="font-size:13px; color:var(--shu); font-weight:700; margin-top:-8px; margin-bottom:10px; display:none;"></div>
 
@@ -404,6 +428,7 @@
                 <label class="radio-label checked"><input type="radio" name="quiz-jlpt" value="alle" checked onchange="updateRadioStyles()"> Alle</label>
                 <label class="radio-label"><input type="radio" name="quiz-jlpt" value="N5" onchange="updateRadioStyles()"> N5 · Beginner</label>
                 <label class="radio-label"><input type="radio" name="quiz-jlpt" value="N4" onchange="updateRadioStyles()"> N4 · Gevorderd</label>
+                <label class="radio-label"><input type="radio" name="quiz-jlpt" value="N3" onchange="updateRadioStyles()"> N3+ · Extra</label>
             </div>
         </div>
         <div class="settings-section">
@@ -774,12 +799,122 @@
     function getMaxWater() { const nest = Array.isArray(ecoStatus.nest) ? ecoStatus.nest : []; return 100 + (nest.filter(x=>x===3).length * 50) + ((ecoStatus.alates||0) * 50); }
     function capWater() { let max = getMaxWater(); let tot = berekenTotaalScore(); if(tot - ecoStatus.spentWater > max) { ecoStatus.spentWater = tot - max; } }
 
+    /* ===== Inloggen met wachtwoord =====
+       De app krijgt eerst een anonieme Supabase-sessie; de server (kana_inloggen /
+       kana_registreren) controleert het wachtwoord en koppelt die sessie aan de gebruiker.
+       Alle tabellen en RPC's accepteren daarna alleen verzoeken van die gekoppelde sessie.
+       Zie supabase-beveiliging.sql. */
+    let loginModus = 'inloggen', loginNaam = ''; // modus: 'inloggen' | 'nieuw' | 'claim'
+    const GELDIGE_NAAM = /^[a-z0-9_]{3,20}$/;
+    function zetLoginFeedback(tekst, kleur) { const el = document.getElementById('login-feedback'); el.innerText = tekst || ''; el.style.color = kleur || 'var(--danger)'; }
+    function zetLoginModus(modus, naam) {
+        loginModus = modus; loginNaam = modus === 'inloggen' ? '' : String(naam || ''); naam = String(naam || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const uitleg = document.getElementById('login-uitleg'), btn = document.getElementById('login-btn');
+        const herhaal = document.getElementById('password-herhaal-input'), annuleer = document.getElementById('login-annuleer');
+        herhaal.value = ''; zetLoginFeedback('');
+        herhaal.style.display = modus === 'inloggen' ? 'none' : '';
+        annuleer.style.display = modus === 'inloggen' ? 'none' : '';
+        if (modus === 'nieuw') {
+            uitleg.innerHTML = `De gebruikersnaam <b>${naam}</b> bestaat nog niet. Herhaal je wachtwoord om een <b>nieuw account</b> aan te maken.`;
+            btn.innerText = 'Account aanmaken'; herhaal.focus();
+        } else if (modus === 'claim') {
+            uitleg.innerHTML = `Welkom terug, <b>${naam}</b>! Je account heeft nog geen wachtwoord. Herhaal het wachtwoord om het in te stellen &mdash; daarna kan alleen jij met deze naam inloggen.`;
+            btn.innerText = 'Wachtwoord instellen'; herhaal.focus();
+        } else {
+            uitleg.innerText = 'Voer je gebruikersnaam en wachtwoord in.'; btn.innerText = 'Inloggen';
+        }
+    }
+    async function zorgVoorSessie() {
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        if (session) return session;
+        const { data, error } = await supabaseClient.auth.signInAnonymously();
+        if (error) throw error;
+        return data.session;
+    }
     async function login() {
-        const input = document.getElementById('username-input').value.trim().toLowerCase(); if(input.length < 3) return alert("Minimaal 3 tekens aub.");
-        document.getElementById('login-btn').innerText = "Laden..."; document.getElementById('login-btn').disabled = true; document.getElementById('login-feedback').innerText = '';
+        const naam = document.getElementById('username-input').value.trim().toLowerCase();
+        const ww = document.getElementById('password-input').value;
+        const btn = document.getElementById('login-btn');
+        if (naam.length < 3) return zetLoginFeedback('Gebruikersnaam: minimaal 3 tekens.');
+        if (loginModus !== 'inloggen' && naam !== loginNaam) zetLoginModus('inloggen'); // naam aangepast na de vraag → opnieuw beginnen
+        if (ww.length < 6) return zetLoginFeedback('Wachtwoord: minimaal 6 tekens.');
+        const knopTekst = btn.innerText; btn.innerText = 'Laden...'; btn.disabled = true; zetLoginFeedback('');
         try {
-            const { data, error } = await supabaseClient.from('kana_users').select('*').eq('username', input).maybeSingle(); 
-            if(error) throw error;
+            await zorgVoorSessie();
+            if (loginModus === 'inloggen') {
+                const { data, error } = await supabaseClient.rpc('kana_inloggen', { p_username: naam, p_wachtwoord: ww });
+                if (error) throw error;
+                if (data && data.ok) { await openProfiel(data.username); return; }
+                const reden = data && data.reden;
+                if (reden === 'fout') zetLoginFeedback('Onjuist wachtwoord.');
+                else if (reden === 'geblokkeerd') zetLoginFeedback(`Te veel foute pogingen. Probeer het over ${data.minuten} minuten opnieuw.`);
+                else if (reden === 'geen_wachtwoord') zetLoginModus('claim', naam);
+                else if (reden === 'onbekend') {
+                    if (!GELDIGE_NAAM.test(naam)) zetLoginFeedback('Nieuwe gebruikersnamen: 3–20 tekens, alleen kleine letters, cijfers en _.');
+                    else zetLoginModus('nieuw', naam);
+                } else zetLoginFeedback('Inloggen is mislukt. Probeer het opnieuw.');
+            } else {
+                if (document.getElementById('password-herhaal-input').value !== ww) return zetLoginFeedback('De twee wachtwoorden zijn niet gelijk.');
+                const { data, error } = await supabaseClient.rpc('kana_registreren', { p_username: naam, p_wachtwoord: ww });
+                if (error) throw error;
+                if (data && data.ok) { await openProfiel(data.username); if (data.nieuw) toonMelding('🎉 Account aangemaakt. Welkom!', 'success'); return; }
+                const reden = data && data.reden;
+                if (reden === 'bezet') { zetLoginModus('inloggen'); zetLoginFeedback('Deze gebruikersnaam heeft inmiddels een wachtwoord. Log in met dat wachtwoord.'); }
+                else if (reden === 'ongeldige_naam') zetLoginFeedback('Nieuwe gebruikersnamen: 3–20 tekens, alleen kleine letters, cijfers en _.');
+                else if (reden === 'kort_wachtwoord') zetLoginFeedback('Wachtwoord: minimaal 6 tekens.');
+                else zetLoginFeedback('Account aanmaken is mislukt. Probeer het opnieuw.');
+            }
+        } catch (e) {
+            console.error('Login mislukt:', e);
+            const msg = String((e && e.message) || '');
+            if (/anonymous/i.test(msg)) zetLoginFeedback('⚠️ Inloggen staat nog niet aan op de server (anonieme sessies uitgeschakeld in Supabase).');
+            else if (/function .*does not exist|kana_inloggen|PGRST202/i.test(msg + (e && e.code))) zetLoginFeedback('⚠️ De server is nog niet bijgewerkt (supabase-beveiliging.sql is nog niet uitgevoerd).');
+            else zetLoginFeedback('⚠️ Kan geen verbinding maken met de cloud. Controleer je internetverbinding en probeer het opnieuw.');
+        } finally {
+            btn.disabled = false; if (btn.innerText === 'Laden...') btn.innerText = knopTekst;
+        }
+    }
+    async function openProfiel(naam) {
+        const { data, error } = await supabaseClient.from('kana_users').select('*').eq('username', naam).maybeSingle();
+        if (error) throw error;
+        document.getElementById('password-input').value = '';
+        zetLoginModus('inloggen');
+        await laadProfielInApp(naam, data);
+    }
+    // Bij het openen van de app: is deze browser nog ingelogd? Dan direct door naar het menu.
+    async function hervatSessie() {
+        const vorige = localStorage.getItem('kana_cloud_user'); if (vorige) document.getElementById('username-input').value = vorige;
+        try {
+            const { data: { session } } = await supabaseClient.auth.getSession(); if (!session) return;
+            zetLoginFeedback('Sessie herstellen...', 'var(--muted)');
+            const { data: naam, error } = await supabaseClient.rpc('kana_ik'); if (error) throw error;
+            if (naam) await openProfiel(naam); else zetLoginFeedback('');
+        } catch (e) { console.warn('Sessie herstellen mislukt:', e); zetLoginFeedback(''); }
+    }
+    function openAccount() {
+        document.getElementById('account-naam').innerText = huidigeGebruiker || '';
+        ['ww-oud', 'ww-nieuw', 'ww-herhaal'].forEach(id => document.getElementById(id).value = '');
+        document.getElementById('ww-feedback').innerText = '';
+        switchScreen('screen-account');
+    }
+    async function wijzigWachtwoord() {
+        const fb = document.getElementById('ww-feedback'), btn = document.getElementById('ww-btn');
+        const oud = document.getElementById('ww-oud').value, nieuw = document.getElementById('ww-nieuw').value, herhaal = document.getElementById('ww-herhaal').value;
+        const zet = (t, ok) => { fb.innerText = t; fb.style.color = ok ? 'var(--success)' : 'var(--danger)'; };
+        if (nieuw.length < 6) return zet('Nieuw wachtwoord: minimaal 6 tekens.');
+        if (nieuw !== herhaal) return zet('De nieuwe wachtwoorden zijn niet gelijk.');
+        btn.disabled = true;
+        try {
+            const { data, error } = await supabaseClient.rpc('kana_wachtwoord_wijzigen', { p_oud: oud, p_nieuw: nieuw });
+            if (error) throw error;
+            if (data && data.ok) { zet('✅ Wachtwoord gewijzigd.', true); ['ww-oud', 'ww-nieuw', 'ww-herhaal'].forEach(id => document.getElementById(id).value = ''); }
+            else zet(data && data.reden === 'fout' ? 'Huidig wachtwoord klopt niet.' : 'Wijzigen is mislukt.');
+        } catch (e) { console.warn(e); zet('⚠️ Geen verbinding met de cloud.'); }
+        finally { btn.disabled = false; }
+    }
+    async function laadProfielInApp(input, data) {
+        try {
+            data = data || {}; // rij ontbreekt (zou niet moeten): start met een leeg profiel
             if(data) { 
                 progressieKana = data.kana_progress || {}; progressieWoorden = data.woorden_progress || {}; progressieZinnen = data.zinnen_progress || {}; progressieKanji = data.kanji_progress || {}; ecoStatus = data.eco_status || {};
                 ecoStatus.spentWater = ecoStatus.spentWater || 0; ecoStatus.plantStage = ecoStatus.plantStage || 0; ecoStatus.ants = ecoStatus.ants || 0; ecoStatus.media = ecoStatus.media || 0; ecoStatus.majors = ecoStatus.majors || 0; ecoStatus.sproeier = ecoStatus.sproeier || false; ecoStatus.prestige = ecoStatus.prestige || false; ecoStatus.rushVragen = ecoStatus.rushVragen || 0; ecoStatus.plantType = ecoStatus.plantType || 'none'; ecoStatus.plantTarget = ecoStatus.plantTarget || 3; ecoStatus.aphids = ecoStatus.aphids || 0; ecoStatus.alates = ecoStatus.alates || 0;
@@ -789,13 +924,12 @@
             } else { progressieKana = {}; progressieWoorden = {}; progressieZinnen = {}; progressieKanji = {}; huidigeCoins = 0; huidigPityCount = 0; huidigePetals = 0; huidigeEquippedTitle = null; huidigeEquippedTheme = null; }
             migreerHomoniemVoortgang();
             kanaData.forEach(i => { if(progressieKana[i.kana] === undefined) progressieKana[i.kana] = 0; }); woordenData.forEach(i => { if(progressieWoorden[itemSleutel(i)] === undefined) progressieWoorden[itemSleutel(i)] = 0; }); zinnenData.forEach(i => { if(progressieZinnen[i.kana] === undefined) progressieZinnen[i.kana] = 0; }); kanjiData.forEach(i => { if(progressieKanji[i.kana] === undefined) progressieKanji[i.kana] = 0; });
-            huidigeGebruiker = input; bijwerkenStreak(); localStorage.setItem('kana_cloud_user', input); document.getElementById('display-username').innerText = input.charAt(0).toUpperCase() + input.slice(1); document.getElementById('login-btn').innerText = "Start"; document.getElementById('login-btn').disabled = false; laatsteActiviteit = Date.now(); capWater(); startPassieveInkomens(); switchScreen('screen-menu'); updateMenuCards();
+            huidigeGebruiker = input; bijwerkenStreak(); localStorage.setItem('kana_cloud_user', input); document.getElementById('display-username').innerText = input.charAt(0).toUpperCase() + input.slice(1); laatsteActiviteit = Date.now(); capWater(); startPassieveInkomens(); switchScreen('screen-menu'); updateMenuCards();
             updateCoinBadge(); toonUitgerusteTitel(); pasUitgerusteThemaToe();
             await syncToSupabase(input);
         } catch (e) {
-            console.error('Login mislukt:', e);
-            document.getElementById('login-btn').innerText = "Start"; document.getElementById('login-btn').disabled = false;
-            document.getElementById('login-feedback').innerText = "⚠️ Kan geen verbinding maken met de cloud. Controleer je internetverbinding en probeer het opnieuw.";
+            console.error('Profiel laden mislukt:', e);
+            zetLoginFeedback('⚠️ Je profiel kon niet geladen worden. Probeer het opnieuw.');
         }
     }
     function bijwerkenStreak() {
@@ -842,13 +976,25 @@
         const kanjiGeleerd = Object.values(progressieKanji).filter(s => s > 0).length;
         document.getElementById('menu-kanji').innerText = `${kanjiGeleerd} / ${kanjiData.length}`;
     }
-    function logout() { huidigeGebruiker = null; clearInterval(sproeierInterval); clearInterval(prestigeInterval); clearInterval(luizenInterval); clearInterval(nestInterval); localStorage.removeItem('kana_cloud_user'); switchScreen('screen-login'); }
+    async function logout() {
+        // Eerst nog één keer opslaan, dan de koppeling sessie ↔ gebruiker op de server verbreken.
+        try { await syncToSupabase(huidigeGebruiker); } catch (e) {}
+        try { await supabaseClient.rpc('kana_uitloggen'); } catch (e) { console.warn('Uitloggen op server mislukt:', e); }
+        huidigeGebruiker = null; clearInterval(sproeierInterval); clearInterval(prestigeInterval); clearInterval(luizenInterval); clearInterval(nestInterval);
+        document.getElementById('password-input').value = ''; zetLoginModus('inloggen'); switchScreen('screen-login');
+    }
     let cloudFoutGetoond = false;
     async function syncToSupabase(user) {
         if (!user || !supabaseClient) return;
         try {
-            const { error } = await supabaseClient.from('kana_users').upsert({ username: user, kana_progress: progressieKana, woorden_progress: progressieWoorden, zinnen_progress: progressieZinnen, kanji_progress: progressieKanji, total_score: berekenTotaalScore(), eco_status: ecoStatus, majors: ecoStatus.majors });
+            // UPDATE (geen upsert): de rij bestaat altijd al, en de server staat alleen wijzigen van je eigen rij toe.
+            const { data, error } = await supabaseClient.from('kana_users').update({ kana_progress: progressieKana, woorden_progress: progressieWoorden, zinnen_progress: progressieZinnen, kanji_progress: progressieKanji, total_score: berekenTotaalScore(), eco_status: ecoStatus, majors: ecoStatus.majors }).eq('username', user).select('username');
             if (error) throw error;
+            if (!data || data.length === 0) {
+                // 0 rijen bijgewerkt = deze sessie hoort niet (meer) bij de gebruiker, bijv. na wachtwoordwijziging op een ander apparaat.
+                if (!cloudFoutGetoond) { toonMelding('⚠️ Je sessie is verlopen. Log opnieuw in om je voortgang op te slaan.', 'error'); cloudFoutGetoond = true; }
+                return;
+            }
             cloudFoutGetoond = false;
         } catch (e) {
             console.warn('Cloud-sync mislukt:', e);
@@ -1130,7 +1276,7 @@
         if(tab === 'kanji') { basisData = kanjiData; progressie = progressieKanji; }
         if(tab === 'zinnen') { basisData = zinnenData; progressie = progressieZinnen; }
         const gesorteerdeData = [...basisData].sort((a,b) => (progressie[itemSleutel(a)] || 0) - (progressie[itemSleutel(b)] || 0)); 
-        gesorteerdeData.forEach(item => { const score = progressie[itemSleutel(item)] || 0; const percentage = (score / 5) * 100; const tr = document.createElement('tr'); let extraInfo = item.betekenis ? `<br><span style="font-size:11px; font-weight:normal; color:var(--muted);">${item.betekenis}</span>` : ''; let niveauBadge = item.niveau ? `<span style="font-size:10px; font-weight:bold; padding:1px 6px; border-radius:8px; margin-left:5px; background:${item.niveau === 'N4' ? 'var(--budou)' : 'var(--ai)'}; color:#fff;">${item.niveau}</span>` : ''; tr.innerHTML = `<td style="font-size: 16px; font-weight: bold; color: var(--dark); cursor: pointer;" onclick="spreekJapansUit('${item.kana}')" title="Klik om te horen">${item.kana} 🔊${niveauBadge}</td><td><strong>${item.romaji}</strong>${extraInfo}</td><td><div class="level-bar"><div class="level-fill" style="width: ${percentage}%; background-color: ${score <= 1 ? 'var(--danger)' : score <= 3 ? '#f1c40f' : 'var(--success)'}"></div></div><span style="font-size: 11px; margin-left: 5px;">${score}/5</span></td>`; tbody.appendChild(tr); }); 
+        gesorteerdeData.forEach(item => { const score = progressie[itemSleutel(item)] || 0; const percentage = (score / 5) * 100; const tr = document.createElement('tr'); let extraInfo = item.betekenis ? `<br><span style="font-size:11px; font-weight:normal; color:var(--muted);">${item.betekenis}</span>` : ''; let niveauBadge = item.niveau ? `<span style="font-size:10px; font-weight:bold; padding:1px 6px; border-radius:8px; margin-left:5px; background:${item.niveau === 'N4' ? 'var(--budou)' : (item.niveau === 'N3' ? 'var(--special)' : 'var(--ai)')}; color:#fff;">${item.niveau}</span>` : ''; tr.innerHTML = `<td style="font-size: 16px; font-weight: bold; color: var(--dark); cursor: pointer;" onclick="spreekJapansUit('${item.kana}')" title="Klik om te horen">${item.kana} 🔊${niveauBadge}</td><td><strong>${item.romaji}</strong>${extraInfo}</td><td><div class="level-bar"><div class="level-fill" style="width: ${percentage}%; background-color: ${score <= 1 ? 'var(--danger)' : score <= 3 ? '#f1c40f' : 'var(--success)'}"></div></div><span style="font-size: 11px; margin-left: 5px;">${score}/5</span></td>`; tbody.appendChild(tr); }); 
     }
     async function laadLeaderboard(type) { switchScreen('screen-leaderboard'); document.getElementById('tab-lb-score').classList.toggle('active', type === 'score'); document.getElementById('tab-lb-majors').classList.toggle('active', type === 'majors'); const container = document.getElementById('leaderboard-container'); container.innerHTML = "<p>Laden...</p>"; const orderField = type === 'score' ? 'total_score' : 'majors'; try { const { data, error } = await supabaseClient.from('kana_users').select(`username, ${orderField}`).order(orderField, { ascending: false }).limit(10); if (error) throw error; container.innerHTML = ""; data.forEach((user, index) => { let medaille = `${index + 1}.`; if (index === 0) medaille = "🥇"; if (index === 1) medaille = "🥈"; if (index === 2) medaille = "🥉"; const val = user[orderField]; const suffix = type === 'score' ? 'pts' : 'Majors 🛡️'; const item = document.createElement('div'); item.style.padding = "10px"; item.style.borderBottom = "1px solid var(--border)"; item.style.display = "flex"; item.style.justifyContent = "space-between"; item.style.fontWeight = "bold"; if(user.username === huidigeGebruiker) { item.style.backgroundColor = "color-mix(in srgb, var(--primary) 10%, transparent)"; item.style.color = "var(--primary)"; } item.innerHTML = `<span>${medaille} <span style="text-transform: capitalize;">${user.username}</span></span><span>${val || 0} ${suffix}</span>`; container.appendChild(item); }); } catch(e) { console.warn('Leaderboard laden mislukt:', e); container.innerHTML = "<p>⚠️ Kan het leaderboard niet laden. Controleer je verbinding.</p>"; } }
 
@@ -1515,17 +1661,16 @@
     async function koopMarktAanbod(id, s, oI, oA, dI, dA) {
         if(dI === 'food' && ecoStatus.foodKomkommer < dA) return alert("Niet genoeg komkommers.");
         if(dI === 'ants' && (ecoStatus.ants || 0) < dA) return alert("Niet genoeg werksters.");
-        if(dI === 'food') ecoStatus.foodKomkommer -= dA; if(dI === 'ants') ecoStatus.ants -= dA;
-        if(oI === 'food') ecoStatus.foodKomkommer += oA; if(oI === 'ants') ecoStatus.ants = (ecoStatus.ants || 0) + oA;
         try {
-            const { data: sData, error: selError } = await supabaseClient.from('kana_users').select('*').eq('username', s).maybeSingle(); if(selError) throw selError;
-            if(sData) { let sEco = sData.eco_status || {}; if(dI === 'food') sEco.foodKomkommer = (sEco.foodKomkommer || 0) + dA; if(dI === 'ants') sEco.ants = (sEco.ants || 0) + dA; const { error: upError } = await supabaseClient.from('kana_users').upsert({ username: s, eco_status: sEco, majors: sEco.majors || 0 }); if(upError) throw upError; }
-            const { error: delError } = await supabaseClient.from('kana_market').delete().eq('id', id); if(delError) throw delError;
+            // De server verwijdert het aanbod en geeft de verkoper zijn betaling (kana_markt_accepteren).
+            // Kan maar één keer slagen, dus twee kopers tegelijk is geen probleem meer.
+            const { data: r, error } = await supabaseClient.rpc('kana_markt_accepteren', { p_id: id }); if(error) throw error;
+            if(!r || !r.ok) { toonMelding('Dit aanbod is al door iemand anders aangenomen.', 'info'); setTimeout(laadMarktplaats, 300); return; }
+            if(r.demand_item === 'food') ecoStatus.foodKomkommer -= r.demand_amount; if(r.demand_item === 'ants') ecoStatus.ants -= r.demand_amount;
+            if(r.offer_item === 'food') ecoStatus.foodKomkommer += r.offer_amount; if(r.offer_item === 'ants') ecoStatus.ants = (ecoStatus.ants || 0) + r.offer_amount;
             slaEcoSysteemOp(); toonMelding('🎉 Transactie voltooid via de cloud!', 'success'); setTimeout(laadMarktplaats, 300);
         } catch(e) {
             console.warn('Transactie mislukt:', e);
-            if(dI === 'food') ecoStatus.foodKomkommer += dA; if(dI === 'ants') ecoStatus.ants -= dA;
-            if(oI === 'food') ecoStatus.foodKomkommer -= oA; if(oI === 'ants') ecoStatus.ants -= oA;
             toonMelding('⚠️ Transactie is mislukt. Er is niets afgeschreven.', 'error');
         }
     }
@@ -1608,7 +1753,7 @@
     }
 
     document.getElementById('quiz-input').addEventListener('keypress', function (e) { if (e.key === 'Enter') checkTextAnswer(); }); document.getElementById('drop-input').addEventListener('keypress', function (e) { if (e.key === 'Enter') checkDropAnswer(); }); document.getElementById('galgje-input').addEventListener('keypress', function (e) { if (e.key === 'Enter') checkGalgjeAnswer(); }); document.getElementById('boss-input').addEventListener('keypress', function (e) { if (e.key === 'Enter') checkBossAnswer(); }); document.getElementById('username-input').addEventListener('keypress', function (e) { if (e.key === 'Enter') login(); }); document.getElementById('compare-input').addEventListener('keypress', function (e) { if (e.key === 'Enter') vergelijkVriend(); });
-    window.onload = function() { initVoorkeuren(); bouwGroepenSelectie(); };
+    window.onload = function() { initVoorkeuren(); bouwGroepenSelectie(); hervatSessie(); };
     if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
             navigator.serviceWorker.register('sw.js')
