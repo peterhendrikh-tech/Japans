@@ -325,6 +325,14 @@
         .stats-table tbody tr:hover { background: color-mix(in srgb, var(--kincha) 10%, transparent); }
         .level-bar { height: 12px; border-radius: 6px; }
         .level-fill { transition: width .4s ease; }
+        /* Reset-knoppen in de statistieken: eerst klikken = vragen, tweede klik binnen 3 s = uitvoeren */
+        .stats-reset-x { border: none; background: transparent; color: var(--muted); font-size: 13px; line-height: 1; cursor: pointer; padding: 3px 6px; margin-left: 4px; border-radius: 6px; vertical-align: middle; transition: background .15s, color .15s; }
+        .stats-reset-x:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+        .stats-reset-x.bevestig, .stats-reset-x.bevestig:hover { color: #fff; background: var(--danger); font-size: 11px; font-weight: bold; }
+        #btn-stats-reset-alles { background: transparent; color: var(--danger); border: 2px solid var(--danger); box-shadow: none; margin-top: 12px; }
+        #btn-stats-reset-alles:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 10%, transparent); }
+        #btn-stats-reset-alles.bevestig, #btn-stats-reset-alles.bevestig:hover:not(:disabled) { background: var(--danger); color: #fff; }
+        #btn-stats-reset-alles:disabled { opacity: .45; cursor: default; }
 
         /* Scrollbars in washi-stijl (container + selectiegrids) */
         .container::-webkit-scrollbar, .selection-grid::-webkit-scrollbar { width: 8px; }
@@ -565,13 +573,14 @@
             <button class="tab-btn" id="tab-kanji" onclick="toonStatsTabel('kanji')">Kanji</button>
             <button class="tab-btn" id="tab-zinnen" onclick="toonStatsTabel('zinnen')">Zinnen</button>
         </div>
-        <div style="max-height: 300px; overflow-y: auto;">
+        <div id="stats-scroll" style="max-height: 300px; overflow-y: auto;">
             <table class="stats-table">
                 <thead><tr><th>Japans</th><th>Betekenis</th><th>Beheersing</th></tr></thead>
                 <tbody id="stats-table-body"></tbody>
             </table>
         </div>
-        <button class="btn btn-secondary" onclick="switchScreen('screen-menu')" style="margin-top:15px;">Terug</button>
+        <button class="btn" id="btn-stats-reset-alles" onclick="resetStatsCategorie(this)">↺ Alle tekens resetten</button>
+        <button class="btn btn-secondary" onclick="switchScreen('screen-menu')" style="margin-top:10px;">Terug</button>
     </div>
 
     <div id="screen-rooster" class="screen">
@@ -1474,7 +1483,48 @@
     }
 
     function openStats() { switchScreen('screen-stats'); toonStatsTabel('tekens'); }
+    const STATS_NAAM = { tekens: 'tekens', woorden: 'woorden', kanji: 'kanji', zinnen: 'zinnen' };
+    function statsBron(tab) {
+        if (tab === 'woorden') return { data: woordenData, prog: progressieWoorden };
+        if (tab === 'kanji') return { data: kanjiData, prog: progressieKanji };
+        if (tab === 'zinnen') return { data: zinnenData, prog: progressieZinnen };
+        return { data: kanaData, prog: progressieKana };
+    }
+    // Niet-blokkerende bevestiging: 1e klik zet de knop in 'weet je het zeker?'-stand, 2e klik binnen 3 s voert uit.
+    function tweeStapKlik(knop, bevestigHtml, actie) {
+        if (knop.dataset.bevestig === '1') { clearTimeout(knop._tijd); knop.dataset.bevestig = ''; actie(); return; }
+        knop.dataset.bevestig = '1'; knop._origHtml = knop.innerHTML; knop.innerHTML = bevestigHtml; knop.classList.add('bevestig');
+        knop._tijd = setTimeout(() => { knop.dataset.bevestig = ''; knop.innerHTML = knop._origHtml; knop.classList.remove('bevestig'); }, 3000);
+    }
+    function wisSrs(tab, sleutel) {
+        const groep = srsGroep(tab);
+        if (!ecoStatus.srs || !ecoStatus.srs[groep]) return;
+        if (sleutel === undefined) delete ecoStatus.srs[groep]; else delete ecoStatus.srs[groep][sleutel];
+    }
+    function resetStatsItem(knop) {
+        const sleutel = knop.dataset.sleutel; const tab = huidigeStatsTab;
+        tweeStapKlik(knop, 'Reset?', () => {
+            statsBron(tab).prog[sleutel] = 0; wisSrs(tab, sleutel); saveProgressie();
+            const scroller = document.getElementById('stats-scroll'); const pos = scroller ? scroller.scrollTop : 0;
+            toonStatsTabel(tab); if (scroller) scroller.scrollTop = pos;
+        });
+    }
+    function resetStatsCategorie(knop) {
+        const tab = huidigeStatsTab; const naam = STATS_NAAM[tab];
+        tweeStapKlik(knop, `⚠️ Echt alle ${naam} op 0 zetten? Klik nogmaals`, () => {
+            const { data, prog } = statsBron(tab);
+            Object.keys(prog).forEach(k => { prog[k] = 0; });
+            data.forEach(i => { prog[itemSleutel(i)] = 0; });
+            wisSrs(tab); saveProgressie();
+            toonMelding(`↺ Voortgang van alle ${naam} is gereset.`, 'success');
+            toonStatsTabel(tab);
+        });
+    }
     function toonStatsTabel(tab) { 
+        huidigeStatsTab = tab;
+        const resetAlles = document.getElementById('btn-stats-reset-alles');
+        if (resetAlles) { clearTimeout(resetAlles._tijd); resetAlles.dataset.bevestig = ''; resetAlles.classList.remove('bevestig'); resetAlles.innerHTML = `↺ Alle ${STATS_NAAM[tab]} resetten`; }
+
         document.getElementById('tab-tekens').classList.toggle('active', tab === 'tekens'); document.getElementById('tab-woorden').classList.toggle('active', tab === 'woorden'); document.getElementById('tab-kanji').classList.toggle('active', tab === 'kanji'); document.getElementById('tab-zinnen').classList.toggle('active', tab === 'zinnen');
         const tbody = document.getElementById('stats-table-body'); tbody.innerHTML = ''; 
         if (tab === 'kanji' && kanjiData.length === 0) { tbody.innerHTML = '<tr><td colspan="3" style="color:var(--danger); font-weight:bold; padding:14px;">⚠️ Kanji-data ontbreekt. Controleer of data.js up-to-date is (vervang dat bestand op je hosting/server en herlaad de pagina).</td></tr>'; return; }
@@ -1483,7 +1533,8 @@
         if(tab === 'kanji') { basisData = kanjiData; progressie = progressieKanji; }
         if(tab === 'zinnen') { basisData = zinnenData; progressie = progressieZinnen; }
         const gesorteerdeData = [...basisData].sort((a,b) => (progressie[itemSleutel(a)] || 0) - (progressie[itemSleutel(b)] || 0)); 
-        gesorteerdeData.forEach(item => { const score = progressie[itemSleutel(item)] || 0; const percentage = (score / 5) * 100; const tr = document.createElement('tr'); let extraInfo = (item.betekenis || item.uitleg) ? `<br><span style="font-size:11px; font-weight:normal; color:var(--muted);">${escHtml(item.betekenis || item.uitleg)}</span>` : ''; if (item.on || item.kun) extraInfo += `<br><span style="font-size:11px; font-weight:normal; color:var(--muted);">${[item.on ? 'on ' + escHtml(item.on) : '', item.kun ? 'kun ' + escHtml(item.kun) : ''].filter(Boolean).join(' · ')}</span>`; let niveauBadge = item.niveau ? `<span style="font-size:10px; font-weight:bold; padding:1px 6px; border-radius:8px; margin-left:5px; background:${item.niveau === 'N4' ? 'var(--budou)' : (item.niveau === 'N3' ? 'var(--special)' : 'var(--ai)')}; color:#fff;">${item.niveau}</span>` : ''; tr.innerHTML = `<td style="font-size: 16px; font-weight: bold; color: var(--dark); cursor: pointer;" onclick="spreekJapansUit('${item.kana}')" title="Klik om te horen">${item.kana} 🔊${niveauBadge}</td><td><strong>${item.romaji}</strong>${extraInfo}</td><td><div class="level-bar"><div class="level-fill" style="width: ${percentage}%; background-color: ${score <= 1 ? 'var(--danger)' : score <= 3 ? '#f1c40f' : 'var(--success)'}"></div></div><span style="font-size: 11px; margin-left: 5px;">${score}/5</span></td>`; tbody.appendChild(tr); }); 
+        gesorteerdeData.forEach(item => { const score = progressie[itemSleutel(item)] || 0; const percentage = (score / 5) * 100; const tr = document.createElement('tr'); let extraInfo = (item.betekenis || item.uitleg) ? `<br><span style="font-size:11px; font-weight:normal; color:var(--muted);">${escHtml(item.betekenis || item.uitleg)}</span>` : ''; if (item.on || item.kun) extraInfo += `<br><span style="font-size:11px; font-weight:normal; color:var(--muted);">${[item.on ? 'on ' + escHtml(item.on) : '', item.kun ? 'kun ' + escHtml(item.kun) : ''].filter(Boolean).join(' · ')}</span>`; let niveauBadge = item.niveau ? `<span style="font-size:10px; font-weight:bold; padding:1px 6px; border-radius:8px; margin-left:5px; background:${item.niveau === 'N4' ? 'var(--budou)' : (item.niveau === 'N3' ? 'var(--special)' : 'var(--ai)')}; color:#fff;">${item.niveau}</span>` : ''; tr.innerHTML = `<td style="font-size: 16px; font-weight: bold; color: var(--dark); cursor: pointer;" onclick="spreekJapansUit('${item.kana}')" title="Klik om te horen">${item.kana} 🔊${niveauBadge}</td><td><strong>${item.romaji}</strong>${extraInfo}</td><td><div class="level-bar"><div class="level-fill" style="width: ${percentage}%; background-color: ${score <= 1 ? 'var(--danger)' : score <= 3 ? '#f1c40f' : 'var(--success)'}"></div></div><span style="font-size: 11px; margin-left: 5px;">${score}/5</span>${score > 0 ? `<button class="stats-reset-x" data-sleutel="${escHtml(itemSleutel(item))}" onclick="resetStatsItem(this)" title="Voortgang van dit item resetten" aria-label="Voortgang van ${escHtml(item.kana)} resetten">✕</button>` : ''}</td>`; tbody.appendChild(tr); }); 
+        if (resetAlles) resetAlles.disabled = !Object.values(progressie).some(s => s > 0);
     }
     async function laadLeaderboard(type) { switchScreen('screen-leaderboard'); document.getElementById('tab-lb-score').classList.toggle('active', type === 'score'); document.getElementById('tab-lb-majors').classList.toggle('active', type === 'majors'); const container = document.getElementById('leaderboard-container'); container.innerHTML = "<p>Laden...</p>"; const orderField = type === 'score' ? 'total_score' : 'majors'; try { const { data, error } = await supabaseClient.from('kana_users').select(`username, ${orderField}`).order(orderField, { ascending: false }).limit(10); if (error) throw error; container.innerHTML = ""; data.forEach((user, index) => { let medaille = `${index + 1}.`; if (index === 0) medaille = "🥇"; if (index === 1) medaille = "🥈"; if (index === 2) medaille = "🥉"; const val = user[orderField]; const suffix = type === 'score' ? 'pts' : 'Majors 🛡️'; const item = document.createElement('div'); item.style.padding = "10px"; item.style.borderBottom = "1px solid var(--border)"; item.style.display = "flex"; item.style.justifyContent = "space-between"; item.style.fontWeight = "bold"; if(user.username === huidigeGebruiker) { item.style.backgroundColor = "color-mix(in srgb, var(--primary) 10%, transparent)"; item.style.color = "var(--primary)"; } item.innerHTML = `<span>${medaille} <span style="text-transform: capitalize;">${user.username}</span></span><span>${val || 0} ${suffix}</span>`; container.appendChild(item); }); } catch(e) { console.warn('Leaderboard laden mislukt:', e); container.innerHTML = "<p>⚠️ Kan het leaderboard niet laden. Controleer je verbinding.</p>"; } }
 
